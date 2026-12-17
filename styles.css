@@ -1044,6 +1044,8 @@ blockquote {
 }
 
 .wish-card {
+  overflow-wrap: anywhere;
+  min-width: 0;
   flex: 0 0 min(360px, 85vw);
   background-color: #f8f1e9;
   padding: 28px;

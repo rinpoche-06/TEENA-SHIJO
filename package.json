@@ -1,0 +1,11 @@
+{
+  "name": "teena-shijo",
+  "private": true,
+  "scripts": {
+    "preview": "node --env-file=.env.local preview.cjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "google-auth-library": "^10.9.1"
+  }
+}

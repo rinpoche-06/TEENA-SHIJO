@@ -66,8 +66,6 @@ if (WEDDING_DATE_ISO) {
   setInterval(updateCountdown, 1000);
 }
 
-// Wishes form (persisted in localStorage)
-const STORAGE_KEY = "teena_shijo_wishes_v1";
 const defaultWishes = [
   {
     name: "With Love, Both Families",
@@ -75,29 +73,6 @@ const defaultWishes = [
       "May God bless Teena and Shijo with a lifetime of grace, laughter, and love that grows deeper every single day.",
   },
 ];
-
-function loadWishes() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
-      }
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  return defaultWishes;
-}
-
-function saveWishes(wishes) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(wishes));
-  } catch {
-    // Ignore storage errors
-  }
-}
 
 const wishList = document.getElementById("wishList");
 const wishForm = document.getElementById("wishForm");
@@ -127,24 +102,56 @@ function renderWishes(wishes) {
   });
 }
 
-let wishes = loadWishes();
-renderWishes(wishes);
+async function loadApprovedWishes() {
+  try {
+    const response = await fetch("/api/wishes", { signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error("Guestbook unavailable");
+    const { wishes } = await response.json();
+    renderWishes([...wishes, ...defaultWishes]);
+  } catch {
+    renderWishes(defaultWishes);
+  }
+}
+
+renderWishes(defaultWishes);
+loadApprovedWishes();
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) loadApprovedWishes();
+});
 
 if (wishForm) {
-  wishForm.addEventListener("submit", (e) => {
+  const submit = wishForm.querySelector('button[type="submit"]');
+  wishForm.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (submit.disabled) return;
     const name = (wishName?.value || "").trim();
     const message = (wishMessage?.value || "").trim();
-    if (!name || !message) return;
-
-    wishes = [{ name, message }, ...wishes];
-    saveWishes(wishes);
-    renderWishes(wishes);
+    wishSuccess.hidden = false;
+    if (!name || !message) {
+      wishSuccess.textContent = "Please enter your name and a wish.";
+      return;
+    }
+    submit.disabled = wishName.readOnly = wishMessage.readOnly = true;
+    wishSuccess.textContent = "Sending your wish…";
+    try {
+      const response = await fetch("/api/wishes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, message }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok || (await response.json()).saved !== true) {
+        throw new Error("Unconfirmed wish");
+      }
+    } catch {
+      wishSuccess.textContent = "We couldn't confirm delivery. Please try again later.";
+      return;
+    } finally {
+      submit.disabled = wishName.readOnly = wishMessage.readOnly = false;
+    }
 
     wishForm.reset();
-    if (wishSuccess) {
-      wishSuccess.hidden = false;
-    }
+    wishSuccess.textContent = "Thank you! Your wish will appear here once approved.";
   });
 }
 
